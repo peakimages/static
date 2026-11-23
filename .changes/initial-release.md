@@ -1,0 +1,9 @@
+---
+type: added
+---
+
+Minimal, hardened base image on `scratch` for statically linked programs
+
+- It holds the CA bundle, the time zone data, `/etc/mime.types`, `/etc/services`, `/etc/protocols` and the `nonroot` user `65532`
+- The `slim` flavor leaves out the time zone data and `/etc/mime.types`
+- The platforms are `amd64`, `arm64`, `arm/v7`, `arm/v6`, `386`, `riscv64`, `ppc64le`, `s390x` and `loong64`
