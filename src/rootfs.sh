@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 
+SOURCE_DIR=/minirootfs
 SLIM_FILES="/etc/protocols,/etc/services,/etc/ssl/certs/ca-certificates.crt"
 DEFAULT_FILES="$SLIM_FILES,/etc/mime.types,/usr/share/zoneinfo"
 
@@ -27,9 +28,9 @@ select_files() {
 
 install_files() {
 	for path in $(echo "$files" | tr ',' ' '); do
-		[ -e "$path" ] || die "$path is missing from the build stage"
+		[ -e "$SOURCE_DIR$path" ] || die "$path is missing from $SOURCE_DIR"
 		install -d "/rootfs${path%/*}"
-		cp -a "$path" "/rootfs$path"
+		cp -a "$SOURCE_DIR$path" "/rootfs$path"
 	done
 	[ -s /rootfs/etc/ssl/certs/ca-certificates.crt ] || die "the CA bundle is empty"
 	chmod -R go-w /rootfs

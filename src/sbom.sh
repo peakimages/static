@@ -5,6 +5,7 @@ USAGE="usage: sbom.sh IMAGE FULL_NAME COMPONENT..., a component is apk|NAME|PATH
 IMAGE="${1:-}"
 FULL_NAME="${2:-}"
 ROOT_DIR="${ROOT_DIR:-/rootfs}"
+SOURCE_DIR="${SOURCE_DIR:-}"
 APK_DATABASE="$ROOT_DIR/lib/apk/db/installed"
 DPKG_DATABASE="$ROOT_DIR/var/lib/dpkg/status.d"
 
@@ -32,7 +33,7 @@ write_apk_record() {
 	name="${1%%|*}"
 	mkdir -p "${APK_DATABASE%/*}"
 	{
-		awk -v RS= -v name="$name" 'index("\n" $0 "\n", "\nP:" name "\n") { sub(/\nF:.*/, ""); print; found = 1 } END { exit !found }' /lib/apk/db/installed \
+		awk -v RS= -v name="$name" 'index("\n" $0 "\n", "\nP:" name "\n") { sub(/\nF:.*/, ""); print; found = 1 } END { exit !found }' "$SOURCE_DIR/lib/apk/db/installed" \
 			|| die "$name is not installed"
 		for path in $(echo "${1#*|}" | tr ',' ' '); do
 			[ -e "$ROOT_DIR$path" ] || die "$path is not in $ROOT_DIR"
@@ -49,14 +50,14 @@ write_apk_record() {
 write_deb_record() {
 	name="${1%%|*}"
 	mkdir -p "$DPKG_DATABASE"
-	awk -v RS= -v name="$name" 'index("\n" $0 "\n", "\nPackage: " name "\n") { sub(/\nConffiles:(\n [^\n]*)*/, ""); print; found = 1 } END { exit !found }' /var/lib/dpkg/status > "$DPKG_DATABASE/$name" \
+	awk -v RS= -v name="$name" 'index("\n" $0 "\n", "\nPackage: " name "\n") { sub(/\nConffiles:(\n [^\n]*)*/, ""); print; found = 1 } END { exit !found }' "$SOURCE_DIR/var/lib/dpkg/status" > "$DPKG_DATABASE/$name" \
 		|| die "$name is not installed"
 	for path in $(echo "${1#*|}" | tr ',' ' '); do
 		[ -e "$ROOT_DIR$path" ] || die "$path is not in $ROOT_DIR"
 		(cd "$ROOT_DIR" && find "${path#/}" -type f -exec md5sum {} +)
 	done > "$DPKG_DATABASE/$name.md5sums"
-	install -D -m 0644 "/usr/share/doc/$name/copyright" "$ROOT_DIR/usr/share/doc/$name/copyright"
-	install -D -m 0644 /etc/debian_version "$ROOT_DIR/etc/debian_version"
+	install -D -m 0644 "$SOURCE_DIR/usr/share/doc/$name/copyright" "$ROOT_DIR/usr/share/doc/$name/copyright"
+	install -D -m 0644 "$SOURCE_DIR/etc/debian_version" "$ROOT_DIR/etc/debian_version"
 }
 
 write_note() {
@@ -73,10 +74,10 @@ write_note() {
 
 write_os_release() {
 	[ -e "$APK_DATABASE" ] || [ -d "$DPKG_DATABASE" ] || return 0
-	distribution="$(awk -F= '{ gsub(/"/, "", $2) } $1 == "NAME" { name = $2 } $1 == "VERSION_ID" { version = $2 } END { print name, version }' /etc/os-release)"
+	distribution="$(awk -F= '{ gsub(/"/, "", $2) } $1 == "NAME" { name = $2 } $1 == "VERSION_ID" { version = $2 } END { print name, version }' "$SOURCE_DIR/etc/os-release")"
 	{
 		printf 'NAME="%s"\n' "$FULL_NAME"
-		grep -Ev '^(PRETTY_NAME|NAME|[A-Z_]+_URL)=' /etc/os-release
+		grep -Ev '^(PRETTY_NAME|NAME|[A-Z_]+_URL)=' "$SOURCE_DIR/etc/os-release"
 		printf 'PRETTY_NAME="%s (packages from %s)"\n' "$FULL_NAME" "$distribution"
 		printf 'HOME_URL="https://github.com/%s"\nBUG_REPORT_URL="https://github.com/%s/issues"\n' "$IMAGE" "$IMAGE"
 	} > "$ROOT_DIR/etc/os-release"

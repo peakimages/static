@@ -23,9 +23,15 @@ ARG SOURCE_DATE_EPOCH
 ARG CREATED
 ARG REVISION
 
-FROM --platform=${BUILDPLATFORM} ${BASE_IMAGE} AS build-minirootfs
+# Every file of the image is data and the same on every platform, so no build runs under QEMU
+FROM --platform=${BUILDPLATFORM} ${BASE_IMAGE} AS rootfs
 
 ARG ALPINE_VERSION
+ARG ALPINE_BASELAYOUT_DATA_VERSION
+ARG CA_CERTIFICATES_VERSION
+ARG MAILCAP_VERSION
+ARG TZDATA_VERSION
+ARG FLAVOR
 ARG BUILDPLATFORM
 
 # gpgv and jq are only used to check the minirootfs, so they are not pinned to a specific version
@@ -40,28 +46,15 @@ RUN jq --arg version "$ALPINE_VERSION" '.alpine[] | select(.version == $version)
     && wget -q "$url.asc" \
     && sh verify.sh alpine.json "$BUILDPLATFORM"
 
-# Every file of the image is data and the same on every platform, so no build runs under QEMU
-FROM --platform=${BUILDPLATFORM} scratch AS rootfs
+RUN apk add --root=/minirootfs --no-cache --no-logfile --no-scripts alpine-baselayout-data=${ALPINE_BASELAYOUT_DATA_VERSION} \
+        ca-certificates-bundle=${CA_CERTIFICATES_VERSION} mailcap=${MAILCAP_VERSION} tzdata=${TZDATA_VERSION}
 
-COPY --from=build-minirootfs /minirootfs/ /
+COPY --chmod=0644 rootfs.sh ./
+RUN sh rootfs.sh
 
-ARG ALPINE_VERSION
-ARG ALPINE_BASELAYOUT_DATA_VERSION
-ARG CA_CERTIFICATES_VERSION
-ARG MAILCAP_VERSION
-ARG TZDATA_VERSION
-ARG FLAVOR
-
-RUN apk add --no-cache alpine-baselayout-data=${ALPINE_BASELAYOUT_DATA_VERSION} ca-certificates-bundle=${CA_CERTIFICATES_VERSION} \
-        mailcap=${MAILCAP_VERSION} tzdata=${TZDATA_VERSION}
-
-WORKDIR /src
-COPY --chmod=0644 rootfs.sh /src/
-RUN sh /src/rootfs.sh
-
-COPY --chmod=0644 sbom.sh /src/
+COPY --chmod=0644 sbom.sh ./
 RUN if [ "${FLAVOR}" != slim ]; then set -- "apk|mailcap|/etc/mime.types" "apk|tzdata|/usr/share/zoneinfo"; fi \
-    && sh /src/sbom.sh peakimages/static "PeakImages static" \
+    && SOURCE_DIR=/minirootfs sh sbom.sh peakimages/static "PeakImages static" \
         "apk|alpine-baselayout-data|/etc/protocols,/etc/services" \
         "apk|ca-certificates-bundle|/etc/ssl/certs/ca-certificates.crt" \
         "$@"
