@@ -130,7 +130,6 @@ jobs:
           tags: peakimages/static:test
           outputs: type=oci,dest=${{ runner.temp }}/image,tar=false,rewrite-timestamp=true,compression=zstd,compression-level=11,force-compression=true
           build-args: |
-            ALPINE_VERSION=${{ matrix.line.version }}
             FLAVOR=${{ matrix.flavor != 'default' && matrix.flavor || '' }}
             IMAGE_VERSION=${{ needs.plan.outputs.image }}
             SOURCE_DATE_EPOCH=${{ steps.args.outputs.epoch }}
