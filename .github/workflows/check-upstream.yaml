@@ -58,7 +58,7 @@ jobs:
           ref: ${{ matrix.branch }}
           persist-credentials: false
 
-      - name: Check alpinelinux.org and open a pull request for a new Alpine release, newer packages or newer dependencies
+      - name: Check Docker Hub and the Alpine repository and open a pull request for newer dependencies
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/check-upstream.sh --pull-request

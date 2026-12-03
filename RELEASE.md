@@ -112,10 +112,9 @@ Missing description and license on ghcr.io
 
 ## Release an Alpine or package update
 
-The check upstream workflow opens a pull request for a new Alpine release, a newer package or a newer dependency, `feat(release): bump Alpine version to v3.24.5` or `build(image): bump tzdata and mailcap`. It sets the next image version in `release.json` and lists the updates under its section in `CHANGELOG.md`, so squash merging it publishes the release:
+The check upstream workflow opens a pull request for a new release of peakimages/alpine, a newer package or a newer dependency, `build(image): bump peakimages/alpine image` or `build(image): bump tzdata and mailcap`. It sets the next image version in `release.json` and lists the updates under its section in `CHANGELOG.md`, so squash merging it publishes the release:
 
-- An Alpine patch or a newer package is a patch, a new Alpine minor such as 3.25.0 a minor, which bumps the packages with it
-- A newer dependency that `src/Dockerfile` pins, here the `alpine` image of the build stage, is a patch and a new major version of it a minor
+- A new release of the `peakimages/alpine` image the build stage starts from or a newer package is a patch, a new Alpine minor such as 3.25.0 a minor, which moves the packages to its branch
 - Change files on the branch stop the check until `scripts/release.sh` releases them, the release would ship them without their notes
 - Before the first release and on a release branch, the pull request only pins the updates, the next release ships them
 

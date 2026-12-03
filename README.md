@@ -19,9 +19,9 @@ A statically linked program runs on `scratch` alone, but most need the CA certif
 
 - ✅ Secure by Default: Runs as unprivileged user `65532` on `scratch`, no shell, no package manager, read-only root filesystem supported
 - ✅ Slim Flavor: `slim` leaves out the time zone data and `mime.types` for programs that do not need them, none of the compared static images has one
-- ✅ Verified Source: The minirootfs is checked against the signature of the Alpine release key, every package against the signed index of the Alpine repository
+- ✅ Verified Source: Every package is checked against the signed index of the Alpine repository by the apk of [peakimages/alpine](https://github.com/peakimages/alpine), whose minirootfs is checked against the signature of the Alpine release key
 - ✅ Modern Architecture: OCI labels, reproducible builds, provenance and SBOM attestations
-- ✅ Always Current: alpinelinux.org is checked every two hours, Alpine patches and package updates become patch versions of the image and Alpine minors minor versions
+- ✅ Always Current: peakimages/alpine and the Alpine repository are checked every two hours, Alpine patches and package updates become patch versions of the image and Alpine minors minor versions
 - ✅ Multi-Architecture: Builds for `linux/amd64`, `linux/arm64`, `linux/arm/v7`, `linux/arm/v6`, `linux/386`, `linux/riscv64`, `linux/ppc64le`, `linux/s390x` and `linux/loong64`
 - ✅ Tested: Every release runs a statically linked program on all nine platforms before it is published
 

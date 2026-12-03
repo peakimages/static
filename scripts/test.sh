@@ -58,10 +58,10 @@ read_files() {
 
 check_version() {
 	local pinned version
-	pinned="$(jq -r '.alpine.latest.version' src/upstream.json)"
+	pinned="$(sed -nE 's|^ARG BASE_IMAGE=peakimages/alpine:([0-9.]+)-.*|\1|p' src/Dockerfile)"
 	version="$(read_file /etc/os-release | sed -n 's/^VERSION_ID=//p')"
-	[ "$version" = "$pinned" ] || die "/etc/os-release names Alpine $version, src/upstream.json pins $pinned"
-	ok "/etc/os-release names Alpine $version, the version src/upstream.json pins"
+	[ "$version" = "$pinned" ] || die "/etc/os-release names Alpine $version, src/Dockerfile builds on Alpine $pinned"
+	ok "/etc/os-release names Alpine $version, the version of the peakimages/alpine image src/Dockerfile builds on"
 }
 
 check_files() {

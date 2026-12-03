@@ -1,12 +1,10 @@
 # syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # https://github.com/moby/buildkit/releases/tag/dockerfile%2F1.29.0
 
-# Set by scripts/check-upstream.sh
-ARG ALPINE_VERSION=3.24.4
-
 # Dependencies
-# https://hub.docker.com/_/alpine/tags?name=3.24.4
-ARG BASE_IMAGE=alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+# https://hub.docker.com/r/peakimages/alpine/tags?name=3.24.4-builder-v0.1.0
+ARG BASE_IMAGE=peakimages/alpine:3.24.4-builder-v0.1.0@sha256:488945ce8e060daac0860544c1fc8e6fe355c8d0c1b0f892b15787c81c208571
+ARG DISTRO=alpine-3.24
 # https://pkgs.alpinelinux.org/package/v3.24/main/x86_64/alpine-baselayout-data
 ARG ALPINE_BASELAYOUT_DATA_VERSION=3.7.2-r1
 # https://pkgs.alpinelinux.org/package/v3.24/main/x86_64/ca-certificates-bundle
@@ -24,50 +22,37 @@ ARG CREATED
 ARG REVISION
 
 # Every file of the image is data and the same on every platform, so no build runs under QEMU
-FROM --platform=${BUILDPLATFORM} ${BASE_IMAGE} AS rootfs
+FROM --platform=${BUILDPLATFORM} ${BASE_IMAGE} AS build
 
-ARG ALPINE_VERSION
 ARG ALPINE_BASELAYOUT_DATA_VERSION
 ARG CA_CERTIFICATES_VERSION
 ARG MAILCAP_VERSION
 ARG TZDATA_VERSION
 ARG FLAVOR
-ARG BUILDPLATFORM
 
-# gpgv and jq are only used to check the minirootfs, so they are not pinned to a specific version
-# hadolint ignore=DL3018
-RUN apk add --no-cache gpgv jq
+RUN apk add --no-cache alpine-baselayout-data=${ALPINE_BASELAYOUT_DATA_VERSION} ca-certificates-bundle=${CA_CERTIFICATES_VERSION} \
+        mailcap=${MAILCAP_VERSION} tzdata=${TZDATA_VERSION}
 
 WORKDIR /src
-COPY --chmod=0644 upstream.json alpine.asc verify.sh ./
-RUN jq --arg version "$ALPINE_VERSION" '.alpine[] | select(.version == $version)' upstream.json > alpine.json \
-    && url="$(jq -r --arg platform "$BUILDPLATFORM" '.platforms[$platform].url // empty' alpine.json)" \
-    && wget -q "$url" \
-    && wget -q "$url.asc" \
-    && sh verify.sh alpine.json "$BUILDPLATFORM"
-
-RUN apk add --root=/minirootfs --no-cache --no-logfile --no-scripts alpine-baselayout-data=${ALPINE_BASELAYOUT_DATA_VERSION} \
-        ca-certificates-bundle=${CA_CERTIFICATES_VERSION} mailcap=${MAILCAP_VERSION} tzdata=${TZDATA_VERSION}
-
 COPY --chmod=0644 rootfs.sh ./
 RUN sh rootfs.sh
 
 COPY --chmod=0644 sbom.sh ./
 RUN if [ "${FLAVOR}" != slim ]; then set -- "apk|mailcap|/etc/mime.types" "apk|tzdata|/usr/share/zoneinfo"; fi \
-    && SOURCE_DIR=/minirootfs sh sbom.sh peakimages/static "PeakImages static" \
+    && sh sbom.sh peakimages/static "PeakImages static" \
         "apk|alpine-baselayout-data|/etc/protocols,/etc/services" \
         "apk|ca-certificates-bundle|/etc/ssl/certs/ca-certificates.crt" \
         "$@"
 
 FROM scratch AS runtime
 
-ARG ALPINE_VERSION
+ARG DISTRO
 ARG FLAVOR
 ARG IMAGE_VERSION
 ARG CREATED
 ARG REVISION
 
-COPY --from=rootfs /rootfs/ /
+COPY --from=build /rootfs/ /
 
 LABEL org.opencontainers.image.title="static" \
     org.opencontainers.image.description="Minimal, hardened base image for statically linked programs." \
@@ -84,7 +69,7 @@ LABEL org.opencontainers.image.title="static" \
     org.opencontainers.image.base.digest="" \
     dev.peakimages.image.version="${IMAGE_VERSION}" \
     dev.peakimages.image.upstream.version="" \
-    dev.peakimages.image.distro="alpine-${ALPINE_VERSION%.*}" \
+    dev.peakimages.image.distro="${DISTRO}" \
     dev.peakimages.image.variant="runtime" \
     dev.peakimages.image.flavor="${FLAVOR}" \
     dev.peakimages.image.shell="" \

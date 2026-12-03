@@ -7,7 +7,7 @@ on:
   workflow_call:
     inputs:
       lines:
-        description: The upstream lines to build as JSON, every line of src/upstream.json when empty
+        description: The lines to build as JSON, the line latest when empty
         type: string
         default: ""
 
@@ -47,7 +47,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Plan the image version of each Alpine line
+      - name: Plan the image version
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -56,8 +56,7 @@ jobs:
         run: |
           gh auth setup-git
           image="$(scripts/plan-version.sh --build)"
-          lines="$(jq -c '[.alpine | to_entries[] | {name: .key, version: .value.version}]' src/upstream.json)"
-          printf 'image=%s\nlines=%s\n' "$image" "$lines" >> "$GITHUB_OUTPUT"
+          printf 'image=%s\nlines=[{"name":"latest"}]\n' "$image" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build image (${{ matrix.line.name }}, ${{ matrix.flavor }}, ${{ matrix.platform }})

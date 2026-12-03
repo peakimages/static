@@ -1,7 +1,6 @@
 #!/bin/sh
 set -eu
 
-SOURCE_DIR=/minirootfs
 SLIM_FILES="/etc/protocols,/etc/services,/etc/ssl/certs/ca-certificates.crt"
 DEFAULT_FILES="$SLIM_FILES,/etc/mime.types,/usr/share/zoneinfo"
 
@@ -15,7 +14,7 @@ main() {
 	install_files
 	create_users
 	create_directories
-	echo "rootfs: the ${FLAVOR:-default} flavor of static from Alpine $ALPINE_VERSION is assembled"
+	echo "rootfs: the ${FLAVOR:-default} flavor of static from Alpine $(cat /etc/alpine-release) is assembled"
 }
 
 select_files() {
@@ -28,9 +27,9 @@ select_files() {
 
 install_files() {
 	for path in $(echo "$files" | tr ',' ' '); do
-		[ -e "$SOURCE_DIR$path" ] || die "$path is missing from $SOURCE_DIR"
+		[ -e "$path" ] || die "$path is missing from the build stage"
 		install -d "/rootfs${path%/*}"
-		cp -a "$SOURCE_DIR$path" "/rootfs$path"
+		cp -a "$path" "/rootfs$path"
 	done
 	[ -s /rootfs/etc/ssl/certs/ca-certificates.crt ] || die "the CA bundle is empty"
 	chmod -R go-w /rootfs
