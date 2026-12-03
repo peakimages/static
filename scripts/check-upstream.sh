@@ -5,7 +5,6 @@ OPTION="$*"
 MIRROR=https://dl-cdn.alpinelinux.org/alpine
 PLATFORMS="linux/amd64=x86_64,linux/arm64=aarch64"
 SIGNING_KEY=0482D84022F52DF1C4E7CD43293ACD0907D9495A
-BODY_FILE="${BODY_FILE:-/dev/null}"
 PULL_REQUEST_FILE="${PULL_REQUEST_FILE:-/dev/null}"
 VERSION_FILE=release.json
 CHANGE_DIRECTORY=.changes
@@ -29,19 +28,17 @@ main() {
 	command -v docker > /dev/null || die "docker is not installed, src/verify.sh checks the signatures in the alpine image BASE_IMAGE pins"
 	read_newest_release
 	compare_with_pinned
-	# TODO: move the package bumps out of the upstream check into a check of their own
-	read_package_index
-	compare_packages
-	check_unreleased
 	download_minirootfs
 	write_upstream_json
 	verify_minirootfs
 	update_dockerfile
+	check_dependencies
+	check_unreleased
 	link_release_notes
 	write_notes
-	write_pull_request
 	update_version
 	update_changelog
+	write_pull_request
 }
 
 read_newest_release() {
@@ -62,56 +59,11 @@ compare_with_pinned() {
 	bump="patch"
 	[ "${new_version%.*}" = "${current_version%.*}" ] || bump="minor"
 	if [ "$new_version" = "$current_version" ]; then
-		alpine_changed=false update="the new packages of Alpine $new_version"
+		alpine_changed=false update=""
 		ok "Alpine $BOLD$current_version$RESET is pinned and the newest release on alpinelinux.org"
 	else
 		alpine_changed=true update="Alpine $new_version"
 		info "alpinelinux.org lists Alpine $BOLD$new_version$RESET, $current_version is pinned"
-	fi
-}
-
-read_package_index() {
-	local entry arch
-	for entry in ${PLATFORMS//,/ }; do
-		arch="${entry#*=}"
-		fetch "$WORK_DIR/$arch-APKINDEX.tar.gz" "$MIRROR/$branch/main/$arch/APKINDEX.tar.gz"
-		tar -xzOf "$WORK_DIR/$arch-APKINDEX.tar.gz" APKINDEX | awk -F : '/^P:/ { name = substr($0, 3) } /^V:/ { print name, substr($0, 3) }' > "$WORK_DIR/$arch-index.txt"
-	done
-}
-
-compare_packages() {
-	local name package old amd64 arm64
-	: > "$WORK_DIR/packages.txt"
-	while read -r name package old; do
-		amd64="$(awk -v name="$package" '$1 == name { print $2 }' "$WORK_DIR/x86_64-index.txt")"
-		arm64="$(awk -v name="$package" '$1 == name { print $2 }' "$WORK_DIR/aarch64-index.txt")"
-		[ -n "$amd64" ] || die "$package is not in $branch/main, src/Dockerfile installs it in the build stage"
-		if [ "$amd64" != "$arm64" ]; then
-			warn "$package is $amd64 for x86_64 and ${arm64:-missing} for aarch64 in $branch/main, $name stays $old"
-		elif [ "$amd64" != "$old" ]; then
-			info "$branch/main has $package $BOLD$amd64$RESET, $old is pinned"
-			echo "$name $package $old $amd64" >> "$WORK_DIR/packages.txt"
-		fi
-	done < <(awk -F / '/^# https:\/\/pkgs\.alpinelinux\.org\/package\// { package = $8; next } package && /^ARG / { split(substr($0, 5), arg, "="); print arg[1], package, arg[2]; package = "" }' src/Dockerfile)
-	[ -s "$WORK_DIR/packages.txt" ] || ok "src/Dockerfile installs the newest packages of $branch/main"
-	if [ "$alpine_changed" = false ] && [ ! -s "$WORK_DIR/packages.txt" ]; then
-		exit 0
-	fi
-}
-
-check_unreleased() {
-	local current count
-	current="$(git branch --show-current)"
-	image_version="$(jq -r .stable.image "$VERSION_FILE")"
-	new_image_version=
-	if [[ "$current" =~ ^(next|release/v[0-9]+\.[0-9]+)$ ]]; then
-		info "$current publishes prereleases only, the next one ships $update"
-	elif [ "$image_version" = 0.0.0 ]; then
-		info "$VERSION_FILE sets 0.0.0, the first release ships $update"
-	else
-		count="$(git ls-files "$CHANGE_DIRECTORY" | grep -c '\.md$' || true)"
-		[ "$count" = 0 ] || die "$count change file(s) in $CHANGE_DIRECTORY/ would ship with $update, release them first with scripts/release.sh"
-		new_image_version="$(next_version "$image_version" "$bump")"
 	fi
 }
 
@@ -153,15 +105,37 @@ verify_minirootfs() {
 }
 
 update_dockerfile() {
-	local name new
+	[ "$alpine_changed" = true ] || return 0
 	sed -E -e "s|^ARG ALPINE_VERSION=.*|ARG ALPINE_VERSION=$new_version|" \
 		-e "s|pkgs\.alpinelinux\.org/package/v[0-9.]+/|pkgs.alpinelinux.org/package/$branch/|" src/Dockerfile > "$WORK_DIR/Dockerfile"
-	while read -r name _ _ new; do
-		sed -E "s|^ARG $name=.*|ARG $name=$new|" "$WORK_DIR/Dockerfile" > "$WORK_DIR/Dockerfile.new"
-		mv "$WORK_DIR/Dockerfile.new" "$WORK_DIR/Dockerfile"
-	done < "$WORK_DIR/packages.txt"
 	cp "$WORK_DIR/Dockerfile" src/Dockerfile
-	ok "src/Dockerfile sets ALPINE_VERSION $BOLD$new_version$RESET and the newest packages of $branch/main"
+	ok "src/Dockerfile sets ALPINE_VERSION $BOLD$new_version$RESET and installs the packages of $branch/main"
+}
+
+check_dependencies() {
+	UPDATES_FILE="$WORK_DIR/updates.tsv" scripts/check-dependencies.sh
+	[ -s "$WORK_DIR/updates.tsv" ] || [ "$alpine_changed" = true ] || exit 0
+	[ -s "$WORK_DIR/updates.tsv" ] || return 0
+	dependencies="$(awk -F '\t' '!seen[$2]++ { names[++count] = $2 }
+		END { if (count > 3) print count " dependencies"; else for (i = 1; i <= count; i++) printf "%s%s", names[i], (i == count ? "\n" : (i == count - 1 ? " and " : ", ")) }' "$WORK_DIR/updates.tsv")"
+	! grep -q '^minor' "$WORK_DIR/updates.tsv" || bump="minor"
+	update="${update:+$update with }$dependencies"
+}
+
+check_unreleased() {
+	local current count
+	current="$(git branch --show-current)"
+	image_version="$(jq -r .stable.image "$VERSION_FILE")"
+	new_image_version=
+	if [[ "$current" =~ ^(next|release/v[0-9]+\.[0-9]+)$ ]]; then
+		info "$current publishes prereleases only, the next one ships $update"
+	elif [ "$image_version" = 0.0.0 ]; then
+		info "$VERSION_FILE sets 0.0.0, the first release ships $update"
+	else
+		count="$(git ls-files "$CHANGE_DIRECTORY" | grep -c '\.md$' || true)"
+		[ "$count" = 0 ] || die "$count change file(s) in $CHANGE_DIRECTORY/ would ship with $update, release them first with scripts/release.sh"
+		new_image_version="$(next_version "$image_version" "$bump")"
+	fi
 }
 
 link_release_notes() {
@@ -180,26 +154,11 @@ link_release_notes() {
 }
 
 write_notes() {
-	local package old new url
-	printf '### Changed\n\n' > "$WORK_DIR/notes.md"
-	printf '## Changes\n\n' > "$BODY_FILE"
-	if [ "$alpine_changed" = true ]; then
-		printf -- '- Alpine from v%s to v%s, see %s\n' "$current_version" "$new_version" "$notes" >> "$WORK_DIR/notes.md"
-		printf -- '- Bump Alpine version from v%s to v%s, see %s\n' "$current_version" "$new_version" "$notes" >> "$BODY_FILE"
-	fi
-	while read -r _ package old new; do
-		url="https://pkgs.alpinelinux.org/package/$branch/main/x86_64/$package"
-		printf -- '- %s from %s to %s, see its [package](%s)\n' "$package" "$old" "$new" "$url" >> "$WORK_DIR/notes.md"
-		printf -- '- Bump %s version from %s to %s, see its [package](%s)\n' "$package" "$old" "$new" "$url" >> "$BODY_FILE"
-	done < "$WORK_DIR/packages.txt"
-}
-
-write_pull_request() {
-	if [ "$alpine_changed" = true ]; then
-		printf 'feat(release): bump Alpine version to v%s\nfeat/alpine-v%s\n' "$new_version" "$new_version" > "$PULL_REQUEST_FILE"
-	else
-		printf 'feat(release): bump the packages of Alpine v%s\nfeat/alpine-v%s-packages-%s\n' "$new_version" "$new_version" "$(sha256sum src/Dockerfile | cut -c 1-8)" > "$PULL_REQUEST_FILE"
-	fi
+	{
+		printf '### Changed\n\n'
+		[ "$alpine_changed" = false ] || printf -- '- Alpine from v%s to v%s, see %s\n' "$current_version" "$new_version" "$notes"
+		cut -f 3 "$WORK_DIR/updates.tsv" | sed 's/^/- /'
+	} > "$WORK_DIR/notes.md"
 }
 
 update_version() {
@@ -207,7 +166,6 @@ update_version() {
 	[ "$new_image_version" != "$image_version" ] || return 0
 	jq --tab --arg version "$new_image_version" '.stable.image = $version' "$VERSION_FILE" > "$WORK_DIR/release.json"
 	cp "$WORK_DIR/release.json" "$VERSION_FILE"
-	printf -- '- Bump image version from v%s to v%s, the merge publishes it\n' "$image_version" "$new_image_version" >> "$BODY_FILE"
 	ok "$VERSION_FILE sets the stable version $image_version → $BOLD$new_image_version$RESET"
 }
 
@@ -226,6 +184,18 @@ update_changelog() {
 	' CHANGELOG.md > "$WORK_DIR/CHANGELOG.md"
 	cp "$WORK_DIR/CHANGELOG.md" CHANGELOG.md
 	ok "CHANGELOG.md lists $update under $BOLD## [$tag]$RESET"
+}
+
+write_pull_request() {
+	{
+		if [ "$alpine_changed" = true ]; then
+			printf 'feat(release): bump Alpine version to v%s\nfeat/alpine-v%s\n' "$new_version" "$new_version"
+		else
+			printf 'build(image): bump %s\nbuild/image-dependencies-%s\n' "$dependencies" "$(sha256sum src/Dockerfile | cut -c 1-8)"
+		fi
+		cat "$WORK_DIR/notes.md"
+		[ -z "$new_image_version" ] || printf '\nThe merge publishes %s.\n' "$(release_tag)"
+	} > "$PULL_REQUEST_FILE"
 }
 
 next_version() {
