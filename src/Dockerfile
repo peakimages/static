@@ -2,18 +2,18 @@
 # https://github.com/moby/buildkit/releases/tag/dockerfile%2F1.29.0
 
 # Set by scripts/check-upstream.sh
-ARG ALPINE_VERSION=3.24.4
+ARG ALPINE_VERSION=3.25.0
 
 # Dependencies
 # https://hub.docker.com/_/alpine/tags?name=3.24.4
 ARG BASE_IMAGE=alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
-# https://pkgs.alpinelinux.org/package/v3.24/main/x86_64/alpine-baselayout-data
-ARG ALPINE_BASELAYOUT_DATA_VERSION=3.7.2-r1
-# https://pkgs.alpinelinux.org/package/v3.24/main/x86_64/ca-certificates-bundle
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/alpine-baselayout-data
+ARG ALPINE_BASELAYOUT_DATA_VERSION=3.8.0-r0
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/ca-certificates-bundle
 ARG CA_CERTIFICATES_VERSION=20261020-r0
-# https://pkgs.alpinelinux.org/package/v3.24/main/x86_64/mailcap
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/mailcap
 ARG MAILCAP_VERSION=2.1.54-r0
-# https://pkgs.alpinelinux.org/package/v3.24/main/x86_64/tzdata
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/tzdata
 ARG TZDATA_VERSION=2026f-r0
 
 # Set by the build workflow

@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [v0.2.0] - 2026-12-04
+
+### Changed
+
+- Alpine from v3.24.4 to v3.25.0, see its [release notes](https://alpinelinux.org/posts/alpine-3.25.0-released/)
+- alpine-baselayout-data from 3.7.2-r1 to 3.8.0-r0, see its [package](https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/alpine-baselayout-data)
+
 ## [v0.1.0] - 2026-12-02
 
 ### Added
