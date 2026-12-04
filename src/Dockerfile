@@ -2,16 +2,16 @@
 # https://github.com/moby/buildkit/releases/tag/dockerfile%2F1.29.0
 
 # Dependencies
-# https://hub.docker.com/r/peakimages/alpine/tags?name=3.24.4-builder-v0.1.0
-ARG BASE_IMAGE=peakimages/alpine:3.24.4-builder-v0.1.0@sha256:488945ce8e060daac0860544c1fc8e6fe355c8d0c1b0f892b15787c81c208571
-ARG DISTRO=alpine-3.24
-# https://pkgs.alpinelinux.org/package/v3.24/main/x86_64/alpine-baselayout-data
-ARG ALPINE_BASELAYOUT_DATA_VERSION=3.7.2-r1
-# https://pkgs.alpinelinux.org/package/v3.24/main/x86_64/ca-certificates-bundle
+# https://hub.docker.com/r/peakimages/alpine/tags?name=3.25.0-builder-v0.2.0
+ARG BASE_IMAGE=peakimages/alpine:3.25.0-builder-v0.2.0@sha256:d73c5bfb7b3bb31304edf2e9bda3a3def7528bc624df2bfa64f245d168ff93d2
+ARG DISTRO=alpine-3.25
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/alpine-baselayout-data
+ARG ALPINE_BASELAYOUT_DATA_VERSION=3.8.0-r0
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/ca-certificates-bundle
 ARG CA_CERTIFICATES_VERSION=20261020-r0
-# https://pkgs.alpinelinux.org/package/v3.24/main/x86_64/mailcap
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/mailcap
 ARG MAILCAP_VERSION=2.1.54-r0
-# https://pkgs.alpinelinux.org/package/v3.24/main/x86_64/tzdata
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/tzdata
 ARG TZDATA_VERSION=2026f-r0
 
 # Set by the build workflow
