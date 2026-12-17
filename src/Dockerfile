@@ -2,8 +2,8 @@
 # https://github.com/moby/buildkit/releases/tag/dockerfile%2F1.29.0
 
 # Dependencies
-# https://hub.docker.com/r/peakimages/alpine/tags?name=3.25.0-builder-v0.2.0
-ARG BASE_IMAGE=peakimages/alpine:3.25.0-builder-v0.2.0@sha256:d73c5bfb7b3bb31304edf2e9bda3a3def7528bc624df2bfa64f245d168ff93d2
+# https://hub.docker.com/r/peakimages/alpine/tags?name=3.25.1-builder-v0.2.3
+ARG BASE_IMAGE=peakimages/alpine:3.25.1-builder-v0.2.3@sha256:dbd1f29d00255b39bbdf54d7ac9721b98f05ee3862c66993e111af8ce246328a
 ARG DISTRO=alpine-3.25
 # https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/alpine-baselayout-data
 ARG ALPINE_BASELAYOUT_DATA_VERSION=3.8.0-r0
